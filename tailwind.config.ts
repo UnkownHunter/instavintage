@@ -86,6 +86,9 @@ export default {
         sans: ["var(--font-sans)"],
         serif: ["var(--font-serif)"],
         mono: ["var(--font-mono)"],
+        display: ["'Playfair Display'", "serif"],
+        body: ["'Inter'", "sans-serif"],
+        accent: ["'DM Sans'", "sans-serif"],
       },
       keyframes: {
         "accordion-down": {
