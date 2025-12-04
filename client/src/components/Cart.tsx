@@ -1,17 +1,11 @@
+import { useEffect, useCallback } from "react";
 import { X, Trash2, ShoppingBag, Plus, Minus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
-import { frameStyles } from "./FrameSelector";
-import { polaroidSizes } from "./SizeSelector";
+import { frameStyles, polaroidSizes, type CartItem } from "@shared/schema";
 
-export interface CartItem {
-  id: string;
-  imageUrl: string;
-  frameId: string;
-  sizeId: string;
-  quantity: number;
-}
+export type { CartItem };
 
 interface CartProps {
   isOpen: boolean;
@@ -28,6 +22,19 @@ export default function Cart({
   onRemoveItem,
   onUpdateQuantity,
 }: CartProps) {
+  const handleKeyDown = useCallback(
+    (e: KeyboardEvent) => {
+      if (e.key === "Escape" && isOpen) {
+        onClose();
+      }
+    },
+    [isOpen, onClose]
+  );
+
+  useEffect(() => {
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [handleKeyDown]);
   const calculateItemPrice = (item: CartItem) => {
     const size = polaroidSizes.find((s) => s.id === item.sizeId);
     return (size?.price || 0) * item.quantity;
@@ -37,20 +44,20 @@ export default function Cart({
   const shipping = items.length > 0 ? 4.99 : 0;
   const total = subtotal + shipping;
 
+  if (!isOpen) {
+    return null;
+  }
+
   return (
     <>
-      {isOpen && (
-        <div
-          className="fixed inset-0 bg-black/50 z-40 transition-opacity"
-          onClick={onClose}
-          data-testid="overlay-cart"
-        />
-      )}
+      <div
+        className="fixed inset-0 bg-black/50 z-40 transition-opacity"
+        onClick={onClose}
+        data-testid="overlay-cart"
+      />
 
       <div
-        className={`fixed top-0 right-0 h-full w-full max-w-md bg-background z-50 shadow-2xl transition-transform duration-300 ${
-          isOpen ? "translate-x-0" : "translate-x-full"
-        }`}
+        className="fixed top-0 right-0 h-full w-full max-w-md bg-background z-50 shadow-2xl"
         data-testid="container-cart"
       >
         <div className="flex flex-col h-full">

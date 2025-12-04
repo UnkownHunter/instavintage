@@ -1,25 +1,68 @@
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import Header from "@/components/Header";
 import HeroSection from "@/components/HeroSection";
 import ImageUpload from "@/components/ImageUpload";
 import FrameSelector from "@/components/FrameSelector";
 import SizeSelector from "@/components/SizeSelector";
 import PolaroidPreview from "@/components/PolaroidPreview";
-import Cart, { type CartItem } from "@/components/Cart";
+import Cart from "@/components/Cart";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
-import { Plus, Check } from "lucide-react";
+import { Plus, Check, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { cartApi } from "@/lib/api";
+import { queryClient } from "@/lib/queryClient";
+import type { CartItem } from "@shared/schema";
 
 export default function Home() {
   const [uploadedImage, setUploadedImage] = useState<string | null>(null);
   const [selectedFrame, setSelectedFrame] = useState("classic-white");
   const [selectedSize, setSelectedSize] = useState("3x3");
-  const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isAdded, setIsAdded] = useState(false);
   const serviceRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
+
+  const { data: cartItems = [], isLoading: isLoadingCart } = useQuery<CartItem[]>({
+    queryKey: ["/api/cart"],
+    queryFn: cartApi.getItems,
+  });
+
+  const addToCartMutation = useMutation({
+    mutationFn: cartApi.addItem,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cart"] });
+      setIsAdded(true);
+      toast({
+        title: "Added to cart!",
+        description: "Your custom Polaroid has been added to your cart.",
+      });
+      setTimeout(() => setIsAdded(false), 2000);
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to add item to cart. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const updateQuantityMutation = useMutation({
+    mutationFn: ({ id, quantity }: { id: string; quantity: number }) =>
+      cartApi.updateQuantity(id, quantity),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cart"] });
+    },
+  });
+
+  const removeItemMutation = useMutation({
+    mutationFn: cartApi.removeItem,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/cart"] });
+    },
+  });
 
   const scrollToService = useCallback(() => {
     serviceRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -35,46 +78,34 @@ export default function Home() {
       return;
     }
 
-    const newItem: CartItem = {
-      id: `${Date.now()}`,
+    addToCartMutation.mutate({
       imageUrl: uploadedImage,
       frameId: selectedFrame,
       sizeId: selectedSize,
       quantity: 1,
-    };
-
-    setCartItems((prev) => [...prev, newItem]);
-    setIsAdded(true);
-
-    toast({
-      title: "Added to cart!",
-      description: "Your custom Polaroid has been added to your cart.",
     });
+  }, [uploadedImage, selectedFrame, selectedSize, addToCartMutation, toast]);
 
-    setTimeout(() => {
-      setIsAdded(false);
-    }, 2000);
-  }, [uploadedImage, selectedFrame, selectedSize, toast]);
-
-  const handleRemoveItem = useCallback((itemId: string) => {
-    setCartItems((prev) => prev.filter((item) => item.id !== itemId));
-  }, []);
+  const handleRemoveItem = useCallback(
+    (itemId: string) => {
+      removeItemMutation.mutate(itemId);
+    },
+    [removeItemMutation]
+  );
 
   const handleUpdateQuantity = useCallback(
     (itemId: string, quantity: number) => {
-      setCartItems((prev) =>
-        prev.map((item) =>
-          item.id === itemId ? { ...item, quantity } : item
-        )
-      );
+      updateQuantityMutation.mutate({ id: itemId, quantity });
     },
-    []
+    [updateQuantityMutation]
   );
+
+  const totalCartItems = cartItems.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
     <div className="min-h-screen bg-background">
       <Header
-        cartItemCount={cartItems.reduce((sum, item) => sum + item.quantity, 0)}
+        cartItemCount={totalCartItems}
         onCartClick={() => setIsCartOpen(true)}
       />
 
@@ -122,10 +153,15 @@ export default function Home() {
                       size="lg"
                       className="px-10"
                       onClick={handleAddToCart}
-                      disabled={isAdded}
+                      disabled={isAdded || addToCartMutation.isPending}
                       data-testid="button-add-to-cart"
                     >
-                      {isAdded ? (
+                      {addToCartMutation.isPending ? (
+                        <>
+                          <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                          Adding...
+                        </>
+                      ) : isAdded ? (
                         <>
                           <Check className="mr-2 h-5 w-5" />
                           Added to Cart

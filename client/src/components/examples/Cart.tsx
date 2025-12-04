@@ -1,13 +1,14 @@
 import { useState } from "react";
-import Cart, { type CartItem } from "../Cart";
+import Cart from "../Cart";
 import { Button } from "@/components/ui/button";
+import type { CartItem } from "@shared/schema";
 
 export default function CartExample() {
   const [isOpen, setIsOpen] = useState(true);
-  // todo: remove mock functionality
   const [items, setItems] = useState<CartItem[]>([
     {
       id: "1",
+      sessionId: "demo",
       imageUrl: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&h=400&fit=crop",
       frameId: "classic-white",
       sizeId: "3x3",
@@ -15,6 +16,7 @@ export default function CartExample() {
     },
     {
       id: "2",
+      sessionId: "demo",
       imageUrl: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=400&h=400&fit=crop",
       frameId: "vintage-cream",
       sizeId: "2.5x2.5",

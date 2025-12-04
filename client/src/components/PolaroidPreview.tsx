@@ -1,5 +1,4 @@
-import { frameStyles, type FrameStyle } from "./FrameSelector";
-import { polaroidSizes, type PolaroidSize } from "./SizeSelector";
+import { frameStyles, polaroidSizes } from "@shared/schema";
 
 interface PolaroidPreviewProps {
   imageUrl: string;

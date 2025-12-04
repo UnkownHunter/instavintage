@@ -1,21 +1,8 @@
 import { cn } from "@/lib/utils";
 import { Check } from "lucide-react";
+import { polaroidSizes, type PolaroidSize } from "@shared/schema";
 
-export interface PolaroidSize {
-  id: string;
-  label: string;
-  dimensions: string;
-  price: number;
-  aspectRatio: number;
-}
-
-// todo: remove mock functionality
-export const polaroidSizes: PolaroidSize[] = [
-  { id: "2x2", label: "2x2", dimensions: '2" x 2"', price: 3.99, aspectRatio: 1 },
-  { id: "2.5x2.5", label: "2.5x2.5", dimensions: '2.5" x 2.5"', price: 4.99, aspectRatio: 1 },
-  { id: "3x3", label: "3x3", dimensions: '3" x 3"', price: 5.99, aspectRatio: 1 },
-  { id: "2x3", label: "2x3", dimensions: '2" x 3"', price: 4.49, aspectRatio: 0.67 },
-];
+export { polaroidSizes, type PolaroidSize };
 
 interface SizeSelectorProps {
   selectedSize: string;
