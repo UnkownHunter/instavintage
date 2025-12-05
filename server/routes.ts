@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertCartItemSchema, insertOrderSchema, frameStyles, polaroidSizes, addressSchema } from "@shared/schema";
 import { z } from "zod";
-import { Resend } from "resend";
+import { getUncachableResendClient } from "./resend";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -103,14 +103,13 @@ export async function registerRoutes(
       const size = polaroidSizes.find(s => s.id === validatedData.sizeId);
       
       const ownerEmail = process.env.OWNER_EMAIL;
-      const resendApiKey = process.env.RESEND_API_KEY;
       
-      if (resendApiKey && ownerEmail) {
+      if (ownerEmail) {
         try {
-          const resend = new Resend(resendApiKey);
+          const { client: resend, fromEmail } = await getUncachableResendClient();
           
           await resend.emails.send({
-            from: "InstaVintage Orders <onboarding@resend.dev>",
+            from: fromEmail || "InstaVintage Orders <onboarding@resend.dev>",
             to: ownerEmail,
             subject: `New Polaroid Order from ${validatedData.fullName}`,
             html: `
