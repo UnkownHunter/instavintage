@@ -1,4 +1,4 @@
-import { type User, type InsertUser, type CartItem, type InsertCartItem } from "@shared/schema";
+import { type User, type InsertUser, type CartItem, type InsertCartItem, type Order, type InsertOrder } from "@shared/schema";
 import { randomUUID } from "crypto";
 
 export interface IStorage {
@@ -11,15 +11,20 @@ export interface IStorage {
   updateCartItemQuantity(id: string, quantity: number): Promise<CartItem | undefined>;
   removeCartItem(id: string): Promise<boolean>;
   clearCart(sessionId: string): Promise<void>;
+  
+  createOrder(order: InsertOrder): Promise<Order>;
+  getOrders(sessionId: string): Promise<Order[]>;
 }
 
 export class MemStorage implements IStorage {
   private users: Map<string, User>;
   private cartItems: Map<string, CartItem>;
+  private orders: Map<string, Order>;
 
   constructor() {
     this.users = new Map();
     this.cartItems = new Map();
+    this.orders = new Map();
   }
 
   async getUser(id: string): Promise<User | undefined> {
@@ -75,6 +80,23 @@ export class MemStorage implements IStorage {
       .map(([id]) => id);
     
     itemsToDelete.forEach(id => this.cartItems.delete(id));
+  }
+
+  async createOrder(insertOrder: InsertOrder): Promise<Order> {
+    const id = randomUUID();
+    const order: Order = { 
+      ...insertOrder, 
+      id,
+      addressLine2: insertOrder.addressLine2 ?? null 
+    };
+    this.orders.set(id, order);
+    return order;
+  }
+
+  async getOrders(sessionId: string): Promise<Order[]> {
+    return Array.from(this.orders.values()).filter(
+      (order) => order.sessionId === sessionId
+    );
   }
 }
 

@@ -1,4 +1,4 @@
-import type { CartItem, InsertCartItem } from "@shared/schema";
+import type { CartItem, InsertCartItem, Order, InsertOrder, AddressData } from "@shared/schema";
 
 const getSessionId = (): string => {
   let sessionId = localStorage.getItem("instavintage-session");
@@ -72,5 +72,29 @@ export const cartApi = {
     await apiRequest("DELETE", "/api/cart", undefined, {
       "x-session-id": getSessionId(),
     });
+  },
+};
+
+export interface OrderSubmission {
+  imageUrl: string;
+  frameId: string;
+  sizeId: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  addressLine1: string;
+  addressLine2?: string;
+  city: string;
+  state: string;
+  postalCode: string;
+  country: string;
+}
+
+export const orderApi = {
+  createOrder: async (order: OrderSubmission): Promise<Order> => {
+    const response = await apiRequest("POST", "/api/orders", order, {
+      "x-session-id": getSessionId(),
+    });
+    return response.json();
   },
 };

@@ -1,8 +1,9 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertCartItemSchema, frameStyles, polaroidSizes } from "@shared/schema";
+import { insertCartItemSchema, insertOrderSchema, frameStyles, polaroidSizes, addressSchema } from "@shared/schema";
 import { z } from "zod";
+import { Resend } from "resend";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -84,6 +85,76 @@ export async function registerRoutes(
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ error: "Failed to clear cart" });
+    }
+  });
+
+  app.post("/api/orders", async (req, res) => {
+    try {
+      const sessionId = req.headers["x-session-id"] as string || "default-session";
+      
+      const validatedData = insertOrderSchema.parse({
+        ...req.body,
+        sessionId,
+      });
+      
+      const order = await storage.createOrder(validatedData);
+      
+      const frame = frameStyles.find(f => f.id === validatedData.frameId);
+      const size = polaroidSizes.find(s => s.id === validatedData.sizeId);
+      
+      const ownerEmail = process.env.OWNER_EMAIL;
+      const resendApiKey = process.env.RESEND_API_KEY;
+      
+      if (resendApiKey && ownerEmail) {
+        try {
+          const resend = new Resend(resendApiKey);
+          
+          await resend.emails.send({
+            from: "InstaVintage Orders <onboarding@resend.dev>",
+            to: ownerEmail,
+            subject: `New Polaroid Order from ${validatedData.fullName}`,
+            html: `
+              <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+                <h1 style="color: #333; border-bottom: 2px solid #e5e5e5; padding-bottom: 10px;">New Polaroid Order</h1>
+                
+                <h2 style="color: #666;">Customer Details</h2>
+                <p><strong>Name:</strong> ${validatedData.fullName}</p>
+                <p><strong>Email:</strong> ${validatedData.email}</p>
+                <p><strong>Phone:</strong> ${validatedData.phone}</p>
+                
+                <h2 style="color: #666;">Shipping Address</h2>
+                <p>${validatedData.addressLine1}</p>
+                ${validatedData.addressLine2 ? `<p>${validatedData.addressLine2}</p>` : ''}
+                <p>${validatedData.city}, ${validatedData.state} ${validatedData.postalCode}</p>
+                <p>${validatedData.country}</p>
+                
+                <h2 style="color: #666;">Order Details</h2>
+                <p><strong>Frame Style:</strong> ${frame?.name || validatedData.frameId}</p>
+                <p><strong>Size:</strong> ${size?.dimensions || validatedData.sizeId}</p>
+                <p><strong>Price:</strong> $${size?.price?.toFixed(2) || 'N/A'}</p>
+                
+                <h2 style="color: #666;">Image</h2>
+                <p>The customer has uploaded an image for their Polaroid. The image data is attached below:</p>
+                <img src="${validatedData.imageUrl}" alt="Customer uploaded image" style="max-width: 300px; border: 1px solid #ddd; padding: 4px;" />
+                
+                <hr style="margin-top: 30px; border: none; border-top: 1px solid #e5e5e5;" />
+                <p style="color: #999; font-size: 12px;">This order was received via InstaVintage Polaroid Creator.</p>
+              </div>
+            `,
+          });
+        } catch (emailError) {
+          console.error("Failed to send email notification:", emailError);
+        }
+      }
+      
+      res.status(201).json(order);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ error: "Invalid order data", details: error.errors });
+      } else {
+        console.error("Order creation error:", error);
+        res.status(500).json({ error: "Failed to create order" });
+      }
     }
   });
 
